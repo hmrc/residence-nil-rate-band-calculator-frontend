@@ -16,8 +16,8 @@
 
 package uk.gov.hmrc.residencenilratebandcalculator.utils
 
+import org.apache.pdfbox.Loader;
 import java.io.ByteArrayOutputStream
-
 import javax.inject.{Inject, Singleton}
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
 import org.apache.pdfbox.pdmodel.{PDDocument, PDDocumentInformation}
@@ -145,7 +145,7 @@ trait PDFHelper {
       fieldNames: Seq[String],
       valueFormattedForPDF: String,
       form: PDAcroForm
-  ) = {
+  ): Unit = {
     val retrieveValueToStore: (String, Int) => String =
       if (fieldNames.size == 1) retrieveValueToStoreFor1Field else retrieveValueToStoreForMoreThan1Field
     fieldNames.indices.foreach { i =>
@@ -153,7 +153,7 @@ trait PDFHelper {
     }
   }
 
-  private def storeValuesInPDF(cacheMap: CacheMap, form: PDAcroForm, storeWelshValues: Boolean) = {
+  private def storeValuesInPDF(cacheMap: CacheMap, form: PDAcroForm, storeWelshValues: Boolean): Unit = {
     val ua = new UserAnswers(cacheMap)
     cacheMapIdToFieldName.foreach { case (cacheId, fieldNames) =>
       val optionalJsVal = cacheMap.data.get(cacheId)
@@ -181,7 +181,7 @@ trait PDFHelper {
       var pdd: Option[PDDocument] = None
       val baos                    = new ByteArrayOutputStream()
       try {
-        pdd = Option(PDDocument.load(is))
+        pdd = Option(Loader.loadPDF(is.readAllBytes()))
         pdd.foreach { pdf =>
           setupPDFDocument(pdf)
           storeValuesInPDF(cacheMap, pdf.getDocumentCatalog.getAcroForm, generateWelshPDF)

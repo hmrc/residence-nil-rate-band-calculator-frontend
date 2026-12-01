@@ -16,7 +16,7 @@
 
 package uk.gov.hmrc.residencenilratebandcalculator.utils
 
-import org.apache.pdfbox.pdmodel.PDDocument
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm
 import org.scalatest
 import play.api.Environment
@@ -65,23 +65,26 @@ class PDFHelperSpec extends BaseSpec {
 
   given Lang = Lang("en")
 
-  private def acroForm(
+  private def withAcroForm[A](
       filledCacheMap: CacheMap = cacheMapAllNonDecimalFields,
       generateWelshPDF: Boolean = false
-  ): PDAcroForm = {
+  )(test: PDAcroForm => A): A = {
     val pdfHelper = new PDFHelper {
       override val env: Environment                 = injectedEnv
       override val cc: MessagesControllerComponents = messagesControllerComponents
     }
-    val optionPDAcroForm: Option[PDAcroForm] =
-      pdfHelper.generatePDF(filledCacheMap, generateWelshPDF = generateWelshPDF).map { baos =>
-        val pdfDoc = PDDocument.load(baos.toByteArray)
+    pdfHelper
+      .generatePDF(filledCacheMap, generateWelshPDF = generateWelshPDF)
+      .fold(throw new RuntimeException("Unable to get stream")) { baos =>
+        val pdfDoc = Loader.loadPDF(baos.toByteArray)
         baos.close()
-        val acroForm = pdfDoc.getDocumentCatalog.getAcroForm
-        pdfDoc.close()
-        acroForm
+
+        try test(pdfDoc.getDocumentCatalog.getAcroForm)
+        finally {
+          pdfDoc.close()
+          baos.close()
+        }
       }
-    optionPDAcroForm.fold[PDAcroForm](throw new RuntimeException("Unable to get stream"))(identity)
   }
 
   private def checkMultipleFieldValues(
@@ -103,9 +106,10 @@ class PDFHelperSpec extends BaseSpec {
   }
 
   private def pdfField(fieldName: String, expectedValue: String, generateWelshPDF: Boolean): Unit =
-    describeTest(fieldName, isWelshTest = generateWelshPDF) in {
-      acroForm(generateWelshPDF = generateWelshPDF).getField(fieldName).getValueAsString mustBe expectedValue
-    }
+    describeTest(fieldName, isWelshTest = generateWelshPDF) in
+      withAcroForm(generateWelshPDF = generateWelshPDF) { acroForm =>
+        acroForm.getField(fieldName).getValueAsString mustBe expectedValue
+      }
 
   private def yes(welsh: Option[String] = None) = welsh.fold("Yes")(identity)
 
@@ -113,7 +117,9 @@ class PDFHelperSpec extends BaseSpec {
 
   private def pdfFieldTestPart1(generateWelshPDF: Boolean): Unit = {
     describeTest("IHT435_03", isWelshTest = generateWelshPDF) in
-      checkMultipleFieldValues(acroForm(generateWelshPDF = generateWelshPDF), "IHT435_03", "12052017", noDigitsInDate)
+      withAcroForm(generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(acroForm, "IHT435_03", "12052017", noDigitsInDate)
+      }
 
     behave.like(
       pdfField(
@@ -142,12 +148,15 @@ class PDFHelperSpec extends BaseSpec {
           Constants.propertyPassingToDirectDescendantsId  -> JsString(Constants.some)
         )
       )
-      checkMultipleFieldValues(
-        acroForm = acroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF),
-        baseFieldName = "IHT435_10",
-        expectedDate = " 348899",
-        totalFields = noDigitsInDecimal
-      )
+      withAcroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(
+          acroForm = acroForm,
+          baseFieldName = "IHT435_10",
+          expectedDate = " 348899",
+          totalFields = noDigitsInDecimal
+        )
+      }
+
     }
 
     describeTest("IHT435_10_1 to 7: decimal number of maximum size", isWelshTest = generateWelshPDF) in {
@@ -159,12 +168,14 @@ class PDFHelperSpec extends BaseSpec {
           Constants.propertyPassingToDirectDescendantsId  -> JsString(Constants.some)
         )
       )
-      checkMultipleFieldValues(
-        acroForm = acroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF),
-        baseFieldName = "IHT435_10",
-        expectedDate = "2348899",
-        totalFields = noDigitsInDecimal
-      )
+      withAcroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(
+          acroForm = acroForm,
+          baseFieldName = "IHT435_10",
+          expectedDate = "2348899",
+          totalFields = noDigitsInDecimal
+        )
+      }
     }
   }
 
@@ -178,12 +189,14 @@ class PDFHelperSpec extends BaseSpec {
           Constants.propertyPassingToDirectDescendantsId  -> JsString(Constants.some)
         )
       )
-      checkMultipleFieldValues(
-        acroForm = acroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF),
-        baseFieldName = "IHT435_10",
-        expectedDate = "2348890",
-        totalFields = noDigitsInDecimal
-      )
+      withAcroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(
+          acroForm = acroForm,
+          baseFieldName = "IHT435_10",
+          expectedDate = "2348890",
+          totalFields = noDigitsInDecimal
+        )
+      }
     }
 
     behave.like(
@@ -225,12 +238,14 @@ class PDFHelperSpec extends BaseSpec {
     )
 
     describeTest("IHT435_20", isWelshTest = generateWelshPDF) in
-      checkMultipleFieldValues(
-        acroForm = acroForm(generateWelshPDF = generateWelshPDF),
-        baseFieldName = "IHT435_20",
-        expectedDate = "13052017",
-        totalFields = noDigitsInDate
-      )
+      withAcroForm(generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(
+          acroForm = acroForm,
+          baseFieldName = "IHT435_20",
+          expectedDate = "13052017",
+          totalFields = noDigitsInDate
+        )
+      }
   }
 
   private def pdfFieldTestPart3(generateWelshPDF: Boolean): Unit = {
@@ -269,12 +284,15 @@ class PDFHelperSpec extends BaseSpec {
           Constants.propertyPassingToDirectDescendantsId  -> JsString(Constants.all)
         )
       )
-      checkMultipleFieldValues(
-        acroForm = acroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF),
-        baseFieldName = "IHT435_10",
-        expectedDate = "100    ",
-        totalFields = noDigitsInDecimal
-      )
+      withAcroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF) { acroForm =>
+        checkMultipleFieldValues(
+          acroForm = acroForm,
+          baseFieldName = "IHT435_10",
+          expectedDate = "100    ",
+          totalFields = noDigitsInDecimal
+        )
+      }
+
     }
 
     describeTest("IHT435_26", isWelshTest = generateWelshPDF) + " when field in cache but it can be calculated" in {
@@ -287,9 +305,9 @@ class PDFHelperSpec extends BaseSpec {
           Constants.datePropertyWasChangedId               -> JsString("2017-04-05")
         )
       )
-      acroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF)
-        .getField("IHT435_26")
-        .getValueAsString mustBe no(if (generateWelshPDF) Some("Na fyddai") else None)
+      withAcroForm(filledCacheMap = cacheMap, generateWelshPDF = generateWelshPDF) { acroForm =>
+        acroForm.getField("IHT435_26").getValueAsString mustBe no(if (generateWelshPDF) Some("Na fyddai") else None)
+      }
     }
   }
 
