@@ -24,7 +24,8 @@ import javax.inject.{Inject, Singleton}
 class FrontendAppConfig @Inject() (val servicesConfig: ServicesConfig) {
   private def loadConfig(key: String) = servicesConfig.getString(key)
 
-  lazy val betaFeedbackUnauthenticatedUrl: String = servicesConfig.getConfString("betaFeedbackUnauthenticated.url", "")
+  private lazy val contactHost            = loadConfig("contact-frontend.host")
+  lazy val betaFeedbackUnauthenticatedUrl = s"$contactHost/contact/beta-feedback?useServiceNavigation&service=RNRB"
 
   lazy val feedbackSurvey: String = loadConfig("feedback-survey-frontend.url")
   lazy val serviceUrl: String     = servicesConfig.baseUrl("residence-nil-rate-band-calculator")
