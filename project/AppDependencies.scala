@@ -4,7 +4,7 @@ import sbt.*
 
 private object AppDependencies {
 
-  val bootstrapPlayVersion    = "10.9.0"
+  val bootstrapPlayVersion    = "10.10.0"
   val playFrontendHmrcVersion = "13.18.0"
   val hmrcMongoVersion        = "2.14.0"
   val pdfboxVersion           = "3.0.8"
